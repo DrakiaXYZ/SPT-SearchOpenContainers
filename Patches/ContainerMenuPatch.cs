@@ -2,9 +2,8 @@
 using EFT.Interactive;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System;
-using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -12,17 +11,12 @@ namespace DrakiaXYZ.SearchOpenContainers.Patches
 {
     internal class ContainerMenuPatch : ModulePatch
     {
-        private static InteractionResult openInteractionResult = new InteractionResult(EInteractionType.Open);
-
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.GetDeclaredMethods(typeof(InteractionContextHelper)).FirstOrDefault(mi =>
-            {
-                var parameters = mi.GetParameters();
-                return parameters.Length == 2
-                    && parameters[0].Name == "owner"
-                    && parameters[1].Name == "container";
-            });
+            return AccessTools.DeclaredMethod(
+                typeof(InteractionContextHelper),
+                nameof(InteractionContextHelper.GetAvailableActions),
+                new[] { typeof(GamePlayerOwner), typeof(LootableContainer) });
         }
 
         [PatchPostfix]
@@ -57,16 +51,16 @@ namespace DrakiaXYZ.SearchOpenContainers.Patches
             public void StartOpenContainer()
             {
                 // First tell the player object we're interacting with the container
-                owner.Player.ExecuteInteraction(container, openInteractionResult);
+                owner.Player.ExecuteInteraction(container, new InteractionResult(EInteractionType.Open));
 
                 // Then set the players interact callback to our OpenContainerCallback
-                owner.Player.SetCallbackForInteraction(new Action<Action>(OpenContainerCallback));
+                owner.Player.SetCallbackForInteraction(new Action<Il2CppSystem.Action>(OpenContainerCallback));
 
                 // Trigger the callback we just set
                 owner.Player.TryInteractionCallback(container);
             }
 
-            public void OpenContainerCallback(Action callback)
+            public void OpenContainerCallback(Il2CppSystem.Action callback)
             {
                 InteractionContextHelper.OnContainerOpen(owner, callback, container, initialDistance);
             }
